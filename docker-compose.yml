@@ -1,0 +1,59 @@
+version: "3.9"
+services:
+  web:
+    image: localhost:5000/sample-service:latest
+    ports:
+      - "8080:8080"
+  gitea:
+    image: gitea/gitea:latest
+    container_name: gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+    volumes:
+      - ./gitea/data:/data
+    ports:
+      - "3000:3000"
+      - "222:22"
+    restart: unless-stopped
+
+  woodpecker-server:
+    image: woodpeckerci/woodpecker-server:latest
+    environment:
+      - WOODPECKER_OPEN=true
+      - WOODPECKER_GITEA=true
+      - WOODPECKER_GITEA_URL=http://gitea:3000
+      - WOODPECKER_GITEA_CLIENT=db39bd63-a78e-4799-8377-8240534ba695
+      - WOODPECKER_GITEA_SECRET=gto_tx7imut2wxeo44n4pwkj6oxpqougd2t3qvtvau53yjrqvthnur2q
+      - WOODPECKER_ADMIN=devops
+      - WOODPECKER_AGENT_SECRET=mysecret
+      - WOODPECKER_HOST=http://localhost:8000
+    volumes:
+      - ./woodpecker:/var/lib/woodpecker
+    ports:
+      - "8000:8000"
+      - "9000:9000"
+    depends_on:
+      - gitea
+    restart: unless-stopped
+
+  woodpecker-agent:
+    image: woodpeckerci/woodpecker-agent:latest
+    environment:
+      - WOODPECKER_SERVER=woodpecker-server:9000
+      - WOODPECKER_AGENT_SECRET=mysecret
+    volumes:
+      - //var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - woodpecker-server
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana
+    ports:
+      - "3001:3000"
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
